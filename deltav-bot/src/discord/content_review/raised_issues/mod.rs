@@ -460,7 +460,7 @@ pub async fn create_message_embed(
                     .unwrap_or("ERROR".into()),
                 if reactions_omitted { "?" } else { "" }
             ),
-            false,
+            true,
         );
 
     Ok(embed)
