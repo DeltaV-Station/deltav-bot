@@ -14,7 +14,7 @@ use crate::discord::{
     Context, Error, HandledError,
     content_review::data::discussions::DiscussionRecord,
     permissions::{
-        check_permissions_command,
+        check_permissions, check_permissions_command,
         data::{PermissionFlags, Permissions},
     },
 };
@@ -399,6 +399,7 @@ pub async fn create_message_embed(
         }
     };
 
+    let mut reactions_omitted = false;
     let positive_reactions = match message
         .reaction_users(&ctx, POSITIVE_REACTION.clone(), Some(100), None)
         .await
@@ -406,9 +407,24 @@ pub async fn create_message_embed(
         Ok(users) => {
             let mut count = 0;
             for user in users {
-                if permissions
-                    .has_flags(user.id.get(), PermissionFlags::CONTENT_REVIEWER)
-                    .await
+                let member = match channel.guild_id.member(&ctx, user.id).await {
+                    Ok(x) => x,
+                    Err(e) => {
+                        error!(
+                            "Failed to fetch member for user {user} while counting reactions on {message_label} {message_id}: {e:#?}"
+                        );
+                        reactions_omitted = true;
+                        continue;
+                    }
+                };
+
+                if check_permissions(
+                    user.id,
+                    member.roles,
+                    permissions,
+                    PermissionFlags::CONTENT_REVIEWER,
+                )
+                .await
                 {
                     count += 1;
                 }
@@ -437,9 +453,13 @@ pub async fn create_message_embed(
         .field("Author", message.author.mention().to_string(), true)
         .field(
             POSITIVE_REACTION.to_string(),
-            positive_reactions
-                .and_then(|x| Some(x.to_string()))
-                .unwrap_or("ERROR".into()),
+            format!(
+                "{}{}",
+                positive_reactions
+                    .and_then(|x| Some(x.to_string()))
+                    .unwrap_or("ERROR".into()),
+                if reactions_omitted { "?" } else { "" }
+            ),
             true,
         );
 

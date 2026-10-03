@@ -236,6 +236,7 @@ pub async fn perms_breakdown(
 
     Ok(())
 }
+
 async fn check_id_args(
     ctx: &Context<'_>,
     role: Option<RoleId>,
@@ -345,4 +346,23 @@ pub async fn check_permissions_component(
         .await?;
 
     Ok(false)
+}
+
+pub async fn check_permissions(
+    user: UserId,
+    roles: impl AsRef<[RoleId]>,
+    permissions: &Permissions,
+    flags: PermissionFlags,
+) -> bool {
+    if permissions.has_flags(user.get(), flags).await {
+        return true;
+    }
+
+    for role in roles.as_ref() {
+        if permissions.has_flags(role.get(), flags).await {
+            return true;
+        }
+    }
+
+    false
 }
