@@ -23,7 +23,7 @@ pub mod comp_tasks;
 
 #[poise::command(
     slash_command,
-    rename = "issue",
+    rename = "argument",
     ephemeral,
     subcommands("cr_issue_overview")
 )]
@@ -39,7 +39,7 @@ pub async fn cr_issue_overview(ctx: Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-#[poise::command(context_menu_command = "Issue overview", ephemeral)]
+#[poise::command(context_menu_command = "Argument overview", ephemeral)]
 pub async fn cr_issue_overview_context(ctx: Context<'_>, _message: Message) -> Result<(), Error> {
     cr_issue_overview_impl(&ctx).await?;
     Ok(())
@@ -98,14 +98,14 @@ async fn cr_issue_overview_impl(ctx: &Context<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-#[poise::command(context_menu_command = "Raise issue", ephemeral)]
+#[poise::command(context_menu_command = "Raise pro", ephemeral)]
 pub async fn cr_issue_raise_context(ctx: Context<'_>, message: Message) -> Result<(), Error> {
     if !check_permissions_command(&ctx, PermissionFlags::CONTENT_REVIEWER).await? {
         return Ok(());
     }
 
     if ctx.author().id != message.author.id {
-        ctx.reply("You can't mark someone else's message as your raised issue.")
+        ctx.reply("You can't mark someone else's message as your pro argument.")
             .await?;
         return Ok(());
     }
@@ -114,7 +114,7 @@ pub async fn cr_issue_raise_context(ctx: Context<'_>, message: Message) -> Resul
     {
         Some(x) => x,
         None => {
-            ctx.reply("You can't raise an issue outside of a review thread.")
+            ctx.reply("You can't raise a pro argument outside of a review thread.")
                 .await?;
             return Ok(());
         }
@@ -126,7 +126,7 @@ pub async fn cr_issue_raise_context(ctx: Context<'_>, message: Message) -> Resul
     {
         Ok(contention_messages) => {
             if contention_messages.contains(&message.id) {
-                ctx.reply("Your contention can't also be an issue.").await?;
+                ctx.reply("Your contra argument can't also be an pro argument.").await?;
                 return Ok(());
             }
         }
@@ -140,7 +140,7 @@ pub async fn cr_issue_raise_context(ctx: Context<'_>, message: Message) -> Resul
         .upsert_issue(&ctx.data().db, ctx.author().id, message.id)
         .await
     {
-        ctx.reply(format!("Failed to raise issue: {e}")).await?;
+        ctx.reply(format!("Failed to raise pro argument: {e}")).await?;
         return Ok(());
     }
 
@@ -155,19 +155,19 @@ pub async fn cr_issue_raise_context(ctx: Context<'_>, message: Message) -> Resul
         return Ok(());
     }
 
-    ctx.reply("Issue raised successfully.").await?;
+    ctx.reply("Pro argument raised successfully.").await?;
 
     Ok(())
 }
 
-#[poise::command(context_menu_command = "Contest issues", ephemeral)]
+#[poise::command(context_menu_command = "Raise contra", ephemeral)]
 pub async fn cr_issue_override_context(ctx: Context<'_>, message: Message) -> Result<(), Error> {
     if !check_permissions_command(&ctx, PermissionFlags::CONTENT_REVIEWER).await? {
         return Ok(());
     }
 
     if ctx.author().id != message.author.id {
-        ctx.reply("You can't contest issues using someone else's message.")
+        ctx.reply("You can't mark someone else's message as your contra argument.")
             .await?;
         return Ok(());
     }
@@ -176,7 +176,7 @@ pub async fn cr_issue_override_context(ctx: Context<'_>, message: Message) -> Re
     {
         Some(x) => x,
         None => {
-            ctx.reply("You can't contest an issue outside of a review thread.")
+            ctx.reply("You can't raise a contra argument outside of a review thread.")
                 .await?;
             return Ok(());
         }
@@ -188,7 +188,7 @@ pub async fn cr_issue_override_context(ctx: Context<'_>, message: Message) -> Re
     {
         Ok(issue_messages) => {
             if issue_messages.contains(&message.id) {
-                ctx.reply("Your issue can't also be a contention.").await?;
+                ctx.reply("Your pro argument can't also be a contra argument.").await?;
                 return Ok(());
             }
         }
@@ -207,7 +207,7 @@ pub async fn cr_issue_override_context(ctx: Context<'_>, message: Message) -> Re
         .upsert_issue_override(&ctx.data().db, message.author.id, message.id, None)
         .await
     {
-        ctx.reply(format!("Failed to add contention: {e}")).await?;
+        ctx.reply(format!("Failed to add contra argument: {e}")).await?;
     }
 
     if let Err(e) = message.pin(&ctx).await {
@@ -218,77 +218,77 @@ pub async fn cr_issue_override_context(ctx: Context<'_>, message: Message) -> Re
         return Ok(());
     }
 
-    ctx.reply("Contention recorded successfully.").await?;
+    ctx.reply("Contra argument successfully.").await?;
     Ok(())
 }
 
 // TODO: This will probably error if there are more than 10 issues (embeds)
-// TODO: Show contentions too
-#[poise::command(context_menu_command = "View author's issues", ephemeral)]
-pub async fn cr_issue_view_context(ctx: Context<'_>, message: Message) -> Result<(), Error> {
-    if !check_permissions_command(&ctx, PermissionFlags::CONTENT_REVIEWER).await? {
-        return Ok(());
-    }
+// TODO: show pro AND contra
+// #[poise::command(context_menu_command = "View author's issues", ephemeral)]
+// pub async fn cr_issue_view_context(ctx: Context<'_>, message: Message) -> Result<(), Error> {
+//     if !check_permissions_command(&ctx, PermissionFlags::CONTENT_REVIEWER).await? {
+//         return Ok(());
+//     }
+//
+//     let discussion = match DiscussionRecord::get_by_thread(&ctx.data().db, message.channel_id).await
+//     {
+//         Some(x) => x,
+//         None => {
+//             ctx.reply(
+//                 "Issues can only be raised in review threads, there are no issues to view here.",
+//             )
+//             .await?;
+//             return Ok(());
+//         }
+//     };
+//
+//     let issue_messages = match discussion
+//         .get_issues_by_author(&ctx.data().db, message.author.id)
+//         .await
+//     {
+//         Ok(x) => {
+//             if x.is_empty() {
+//                 ctx.reply(format!("<@{}> has no active issue.", message.author.id))
+//                     .await?;
+//                 return Ok(());
+//             }
+//             x
+//         }
+//         Err(e) => {
+//             ctx.reply(format!(
+//                 "Failed to check for issue associated with author: {e}"
+//             ))
+//             .await?;
+//             return Ok(());
+//         }
+//     };
+//
+//     let Some(guild_channel) = ctx.guild_channel().await else {
+//         error!("Channel for {discussion:?} wasn't a guild channel.");
+//         return Ok(());
+//     };
+//
+//     let mut reply = CreateReply::default();
+//
+//     for message in issue_messages {
+//         reply = reply.embed(
+//             create_message_embed(
+//                 &ctx,
+//                 &guild_channel,
+//                 &ctx.data().permissions,
+//                 message,
+//                 Some("issue"),
+//             )
+//             .await?,
+//         );
+//     }
+//
+//     ctx.send(reply).await?;
+//
+//     Ok(())
+// }
 
-    let discussion = match DiscussionRecord::get_by_thread(&ctx.data().db, message.channel_id).await
-    {
-        Some(x) => x,
-        None => {
-            ctx.reply(
-                "Issues can only be raised in review threads, there are no issues to view here.",
-            )
-            .await?;
-            return Ok(());
-        }
-    };
-
-    let issue_messages = match discussion
-        .get_issues_by_author(&ctx.data().db, message.author.id)
-        .await
-    {
-        Ok(x) => {
-            if x.is_empty() {
-                ctx.reply(format!("<@{}> has no active issue.", message.author.id))
-                    .await?;
-                return Ok(());
-            }
-            x
-        }
-        Err(e) => {
-            ctx.reply(format!(
-                "Failed to check for issue associated with author: {e}"
-            ))
-            .await?;
-            return Ok(());
-        }
-    };
-
-    let Some(guild_channel) = ctx.guild_channel().await else {
-        error!("Channel for {discussion:?} wasn't a guild channel.");
-        return Ok(());
-    };
-
-    let mut reply = CreateReply::default();
-
-    for message in issue_messages {
-        reply = reply.embed(
-            create_message_embed(
-                &ctx,
-                &guild_channel,
-                &ctx.data().permissions,
-                message,
-                Some("issue"),
-            )
-            .await?,
-        );
-    }
-
-    ctx.send(reply).await?;
-
-    Ok(())
-}
-
-#[poise::command(context_menu_command = "Dismiss issue or contention", ephemeral)]
+#[poise::command(context_menu_command = "Dismiss own argument", ephemeral)]
 pub async fn cr_issue_dismiss_context(ctx: Context<'_>, message: Message) -> Result<(), Error> {
     if !check_permissions_command(&ctx, PermissionFlags::CONTENT_REVIEWER).await? {
         return Ok(());
@@ -307,7 +307,7 @@ pub async fn cr_issue_dismiss_context(ctx: Context<'_>, message: Message) -> Res
     {
         Ok(author) => author,
         Err(e) => {
-            ctx.reply(format!("Failed to retrieve issue author: {e}"))
+            ctx.reply(format!("Failed to retrieve argument author: {e}"))
                 .await?;
             return Ok(());
         }
@@ -335,7 +335,7 @@ pub async fn cr_issue_dismiss_context(ctx: Context<'_>, message: Message) -> Res
                 Ok(None) => (),
 
                 Err(e) => {
-                    ctx.reply(format!("Failed to retrieve contention author: {e}"))
+                    ctx.reply(format!("Failed to retrieve argument author: {e}"))
                         .await?;
                     return Ok(());
                 }
@@ -344,25 +344,25 @@ pub async fn cr_issue_dismiss_context(ctx: Context<'_>, message: Message) -> Res
     }
 
     if !exists {
-        ctx.reply("The selected message has not been is not an issue or contention.")
+        ctx.reply("The selected message has not been raised as an argument.")
             .await?;
         return Ok(());
     }
 
     if !is_author {
-        ctx.reply("You can't dismiss someone else's issue or contention.")
+        ctx.reply("You can't dismiss someone else's argument.")
             .await?;
         return Ok(());
     }
 
     if is_issue {
         if let Err(e) = discussion.delete_issue(&ctx.data().db, message.id).await {
-            ctx.reply(format!("Failed to dismiss issue: {e}")).await?;
+            ctx.reply(format!("Failed to dismiss pro argument: {e}")).await?;
             return Ok(());
         }
     } else {
         if let Err(e) = discussion.delete_override(&ctx.data().db, message.id).await {
-            ctx.reply(format!("Failed to dismiss contention: {e}"))
+            ctx.reply(format!("Failed to dismiss contra argument: {e}"))
                 .await?;
             return Ok(());
         }
@@ -499,7 +499,7 @@ pub async fn create_issue_overview_embeds(
             &discussion_channel,
             &permissions,
             message,
-            Some("issue"),
+            Some("pro argument"),
         )
         .await
         {
@@ -522,7 +522,7 @@ pub async fn create_issue_overview_embeds(
             &discussion_channel,
             &permissions,
             message,
-            Some("contention"),
+            Some("contra argument"),
         )
         .await
         {

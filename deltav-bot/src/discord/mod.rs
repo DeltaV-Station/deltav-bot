@@ -17,7 +17,7 @@ use crate::{
             github_events::cr_github_task,
             raised_issues::{
                 cr_issue_dismiss_context, cr_issue_override_context, cr_issue_overview_context,
-                cr_issue_raise_context, cr_issue_view_context,
+                cr_issue_raise_context, 
             },
             timers::cr_timers_task,
         },
@@ -90,7 +90,7 @@ pub async fn initialize(
                 pr_feeds(),
                 // the following are context menu actions, they can't be subcommands of slash commands
                 cr_issue_raise_context(),
-                cr_issue_view_context(),
+                // cr_issue_view_context(),
                 cr_issue_override_context(),
                 cr_issue_dismiss_context(),
                 cr_issue_overview_context(),

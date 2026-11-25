@@ -113,8 +113,8 @@ pub async fn cr_timers_task(
                 .unwrap_or("ERROR".into());
 
             let message = CreateMessage::new()
-                .embed(CreateEmbed::new().title("Issues").description(format!(
-                    "There are currently {issue_count} issues and {override_count} contentions."
+                .embed(CreateEmbed::new().title("Stances").description(format!(
+                    "Reviewers have raised {issue_count} pro and {override_count} contra arguments."
                 )))
                 .components(vec![CreateActionRow::Buttons(vec![
                     CreateButton::new(format!(
