@@ -10,6 +10,7 @@ use tracing::{error, info};
 
 use crate::{
     discord::{
+        administration::vast_api::Vast,
         content_review::{
             component_events::cr_component_task,
             cr,
@@ -17,7 +18,7 @@ use crate::{
             github_events::cr_github_task,
             raised_issues::{
                 cr_issue_dismiss_context, cr_issue_override_context, cr_issue_overview_context,
-                cr_issue_raise_context, 
+                cr_issue_raise_context,
             },
             timers::cr_timers_task,
         },
@@ -30,6 +31,7 @@ use crate::{
     github::{GitHub, GitHubMessage},
 };
 
+mod administration;
 mod content_review;
 mod permissions;
 mod pr_feeds;
