@@ -227,7 +227,7 @@ impl Vast {
 
         let resp = self
             .http
-            .get(&api_url)
+            .post(&api_url)
             .json::<BundleSearchRequest>(&request)
             .send()
             .await
