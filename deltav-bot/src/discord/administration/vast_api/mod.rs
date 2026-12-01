@@ -11,8 +11,8 @@ pub struct Vast {
     http: reqwest::Client,
 }
 
-mod endpoints;
-mod errors;
+pub mod endpoints;
+pub mod errors;
 
 impl Vast {
     pub fn new(api_key: impl Into<String>) -> Result<Self, VastError> {
