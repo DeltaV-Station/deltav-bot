@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO replay_config (id, replay_api_url) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET replay_api_url = excluded.replay_api_url",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "3eff34eb4cb5e4b3b78b3667144805135a7d82d10361a4f0a3a7a6ea49904140"
+}

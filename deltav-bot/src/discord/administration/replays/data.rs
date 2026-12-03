@@ -1,4 +1,3 @@
-use std::sync::LazyLock;
 use chrono::{DateTime, Utc};
 use poise::serenity_prelude::UserId;
 use regex::Regex;
@@ -7,6 +6,7 @@ use reqwest::{
     header::{ACCEPT, HeaderMap, HeaderValue},
 };
 use serde::Deserialize;
+use std::sync::LazyLock;
 use thiserror::Error;
 
 // Lazylock since statics cannot be initialized with non-const code
@@ -60,11 +60,7 @@ impl ReplayApi {
     }
 
     pub async fn get_replays(&self) -> Result<Vec<Replay>, ReplayError> {
-        let resp = self
-            .client
-            .get(self.base_url.clone())
-            .send()
-            .await?;
+        let resp = self.client.get(self.base_url.clone()).send().await?;
 
         let resp_status = resp.status();
         let resp_str = resp.text().await?;
@@ -76,19 +72,22 @@ impl ReplayApi {
         let items: Vec<CaddyJsonDirectoryItem> = serde_json::from_str(&resp_str)
             .map_err(|e| ReplayError::InvalidResponse(e.to_string()))?;
 
-        let replays: Vec<Replay> = items.into_iter().filter_map(|item| {
-            if item.is_dir {
-                return None;
-            }
+        let replays: Vec<Replay> = items
+            .into_iter()
+            .filter_map(|item| {
+                if item.is_dir {
+                    return None;
+                }
 
-            let captures = REPLAY_FILENAME_RE.captures(&item.name)?;
-            Some(Replay {
-                replay_id: captures["round"].parse::<u64>().ok()?,
-                replay_server: captures["server"].to_string(),
-                replay_size_bytes: item.size,
-                replay_url: self.base_url.join(&item.url).ok()?,
+                let captures = REPLAY_FILENAME_RE.captures(&item.name)?;
+                Some(Replay {
+                    replay_id: captures["round"].parse::<u64>().ok()?,
+                    replay_server: captures["server"].to_string(),
+                    replay_size_bytes: item.size,
+                    replay_url: self.base_url.join(&item.url).ok()?,
+                })
             })
-        }).collect();
+            .collect();
 
         Ok(replays)
     }

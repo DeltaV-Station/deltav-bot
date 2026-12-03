@@ -10,7 +10,7 @@ use tracing::{error, info};
 
 use crate::{
     discord::{
-        administration::vast_api::Vast,
+        administration::replays::{commands::replays, manager::ReplayManager},
         content_review::{
             component_events::cr_component_task,
             cr,
@@ -46,6 +46,7 @@ struct Data {
     gh_receiver: Arc<Mutex<Receiver<GitHubMessage>>>,
     cr_config: CrConfig,
     pr_feeds: PrDashboards,
+    replay_manager: ReplayManager,
 }
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -96,6 +97,7 @@ pub async fn initialize(
                 cr_issue_override_context(),
                 cr_issue_dismiss_context(),
                 cr_issue_overview_context(),
+                replays(),
             ],
             event_handler: |ctx, event, framework, data| {
                 Box::pin(event_handler(ctx, event, framework, data))
@@ -114,6 +116,7 @@ pub async fn initialize(
                     cr_config: CrConfig::from_db(db.clone())
                         .await
                         .expect("Failed initial CR Config load"),
+                    replay_manager: ReplayManager::from_db(db.clone()).await,
                     db,
                     gh_receiver: Arc::new(Mutex::new(receiver)),
                 })
