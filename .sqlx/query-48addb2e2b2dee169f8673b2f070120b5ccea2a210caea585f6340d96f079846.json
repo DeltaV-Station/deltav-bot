@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO replay_config (id, vast_api_key, replay_api_url, docker_image, max_cost_usd, default_ttl_minutes) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET vast_api_key = excluded.vast_api_key, replay_api_url = excluded.replay_api_url, docker_image = excluded.docker_image, max_cost_usd = excluded.max_cost_usd, default_ttl_minutes = excluded.default_ttl_minutes",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "48addb2e2b2dee169f8673b2f070120b5ccea2a210caea585f6340d96f079846"
+}

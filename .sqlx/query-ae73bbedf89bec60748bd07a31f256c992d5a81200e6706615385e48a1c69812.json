@@ -35,6 +35,39 @@
             "name": "replay_api_url"
           }
         }
+      },
+      {
+        "name": "docker_image",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "docker_image"
+          }
+        }
+      },
+      {
+        "name": "max_cost_usd",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "max_cost_usd"
+          }
+        }
+      },
+      {
+        "name": "default_ttl_minutes",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "default_ttl_minutes"
+          }
+        }
       }
     ],
     "parameters": {
@@ -42,6 +75,9 @@
     },
     "nullable": [
       false,
+      true,
+      true,
+      true,
       true,
       true
     ]

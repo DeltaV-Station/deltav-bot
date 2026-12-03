@@ -1,4 +1,5 @@
 use poise::CreateReply;
+use reqwest::Url;
 
 use crate::discord::{
     Context, Error,
@@ -18,30 +19,52 @@ pub async fn replays_config(
     #[description = "The Vast.ai API key to use for provisioning."] vast_api_key: Option<String>,
     #[description = "The URL of the replay caddy file_server API for replay downloads."]
     replay_api_url: Option<String>,
+    #[description = "The Docker image to use for playing back the replay."] docker_image: Option<
+        String,
+    >,
+    #[description = "The maximum cost in USD per hour to allow for provisioning a replay playback server."]
+    #[min = 0.01]
+    max_cost_usd: Option<f64>,
+    #[description = "The default time-to-live (TTL) in minutes for a replay playback server."]
+    #[min = 1]
+    default_ttl_minutes: Option<i64>,
 ) -> Result<(), Error> {
     if !check_permissions_command(&ctx, PermissionFlags::REPLAY_VAST_ADMIN).await? {
         return Ok(());
     }
 
     let config = &ctx.data().replay_manager.config;
+    let mut settings = config.get_settings().await;
 
     if let Some(vast_api_key) = vast_api_key {
-        if let Err(e) = config.set_vast_api_key(Some(vast_api_key)).await {
-            ctx.reply(format!("Failed to set VAST API key: {e}"))
-                .await?;
-            return Ok(());
-        }
+        settings.vast_api_key = Some(vast_api_key.clone());
     }
 
     if let Some(replay_api_url) = replay_api_url {
-        if let Err(e) = config.set_replay_api_url(Some(replay_api_url)).await {
-            ctx.reply(format!("Failed to set replay API URL: {e}"))
-                .await?;
+        if let Ok(url) = Url::parse(&replay_api_url) {
+            settings.replay_api_url = Some(url);
+        } else {
+            ctx.reply("Invalid replay API URL.").await?;
             return Ok(());
         }
     }
 
-    ctx.reply("Processed without errors.").await?;
+    if let Some(docker_image) = docker_image {
+        settings.docker_image = Some(docker_image.clone());
+    }
+
+    if let Some(max_cost_usd) = max_cost_usd {
+        settings.max_cost_usd = Some(max_cost_usd);
+    }
+
+    if let Some(default_ttl_minutes) = default_ttl_minutes {
+        settings.default_ttl_minutes = Some(default_ttl_minutes);
+    }
+
+    match config.update_settings(settings).await {
+        Ok(()) => ctx.reply("Processed without errors.").await?,
+        Err(e) => ctx.reply(format!("Failed to update config: {e}")).await?,
+    };
     Ok(())
 }
 
