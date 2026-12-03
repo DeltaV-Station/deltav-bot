@@ -6,6 +6,7 @@ use crate::discord::administration::vast_api::VastError::InvalidApiKey;
 use crate::discord::administration::vast_api::VastError::ReqwestError;
 use crate::discord::administration::vast_api::endpoints::errors::VastEndpointError;
 
+#[derive(Clone)]
 pub struct Vast {
     api_url: String,
     http: reqwest::Client,
