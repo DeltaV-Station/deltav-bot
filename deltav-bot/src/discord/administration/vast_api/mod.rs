@@ -13,6 +13,7 @@ pub struct Vast {
 }
 
 pub mod endpoints;
+pub mod regions;
 
 impl Vast {
     pub fn new(api_key: impl Into<String>) -> Result<Self, VastError> {

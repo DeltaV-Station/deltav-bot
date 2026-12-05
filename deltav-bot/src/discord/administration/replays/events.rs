@@ -1,13 +1,23 @@
+use std::time::Duration;
+
 use poise::serenity_prelude::{
-    ComponentInteraction, ComponentInteractionCollector, ComponentInteractionDataKind,
-    CreateInteractionResponse, CreateInteractionResponseMessage, EditInteractionResponse,
+    Colour, ComponentInteraction, ComponentInteractionCollector, ComponentInteractionDataKind,
+    CreateActionRow, CreateEmbed, CreateInteractionResponse, CreateInteractionResponseMessage,
+    CreateSelectMenu, CreateSelectMenuKind, EditInteractionResponse,
 };
-use tracing::error;
+use tracing::{error, info};
 
 use crate::discord::{
-    administration::replays::{
-        consts::{BUTTON_ID_ACTION_START_REPLAY, INTERACTION_ID_PREFIX},
-        manager::ReplayManager,
+    administration::{
+        replays::{
+            consts::{
+                BUTTON_ID_ACTION_DESTROY_INSTANCE, BUTTON_ID_ACTION_EXTEND_SESSION,
+                BUTTON_ID_ACTION_SHOW_PASSWORD, BUTTON_ID_ACTION_START_REPLAY,
+                INTERACTION_ID_PREFIX, SELECTOR_ID_ACTION_SELECT_REGION,
+            },
+            manager::{ReplayManager, messages::update_status_message},
+        },
+        vast_api::regions::RegionType,
     },
     permissions::{
         check_permissions_component,
@@ -77,6 +87,31 @@ pub async fn replay_component_task(
                     ctx.clone(),
                     replay_manager.clone(),
                     replay_id,
+                    permissions.clone(),
+                ));
+            }
+            BUTTON_ID_ACTION_DESTROY_INSTANCE => {
+                tokio::spawn(destroy_replay(
+                    ci,
+                    ctx.clone(),
+                    replay_manager.clone(),
+                    replay_id,
+                ));
+            }
+            BUTTON_ID_ACTION_EXTEND_SESSION => {
+                tokio::spawn(extend_replay(
+                    ci,
+                    ctx.clone(),
+                    replay_manager.clone(),
+                    replay_id,
+                ));
+            }
+            BUTTON_ID_ACTION_SHOW_PASSWORD => {
+                tokio::spawn(show_password(
+                    ci,
+                    ctx.clone(),
+                    replay_manager.clone(),
+                    replay_id,
                 ));
             }
             _ => {
@@ -87,18 +122,61 @@ pub async fn replay_component_task(
     }
 }
 
+async fn show_password(
+    ci: ComponentInteraction,
+    ctx: poise::serenity_prelude::prelude::Context,
+    replay_manager: ReplayManager,
+    replay_id: i64,
+) {
+    let session = match replay_manager.get_replay_session(replay_id).await {
+        Some(x) => x,
+        None => {
+            let _ = ci
+                .create_response(
+                    &ctx,
+                    CreateInteractionResponse::Message(
+                        CreateInteractionResponseMessage::new()
+                            .content("There is no ongoing session for this replay.")
+                            .ephemeral(true),
+                    ),
+                )
+                .await;
+            return;
+        }
+    };
+
+    let _ = ci.create_response(
+        &ctx,
+        CreateInteractionResponse::Message(
+            CreateInteractionResponseMessage::new()
+                .content(format!(
+                    "**Credentials for replay #{replay_id}**\nUsername: `ubuntu`\nPassword: `{}`",
+                    session.password
+                ))
+                .ephemeral(true),
+        ),
+    ).await;
+}
+
 async fn start_replay(
     ci: ComponentInteraction,
     ctx: poise::serenity_prelude::Context,
     replay_manager: ReplayManager,
     replay_id: i64,
+    permissions: Permissions,
 ) {
+    let selection_id = format!(
+        "{INTERACTION_ID_PREFIX}_{SELECTOR_ID_ACTION_SELECT_REGION}_{}_{replay_id}",
+        ci.user.id
+    );
+
     if let Err(e) = ci
         .create_response(
             &ctx,
             CreateInteractionResponse::Message(
                 CreateInteractionResponseMessage::new()
-                    .content(format!("Starting replay viewer for round {replay_id}...")),
+                    .content(format!("In what region would you like to provision a server for replay #{replay_id}?"))
+                    .components(vec![CreateActionRow::SelectMenu(CreateSelectMenu::new(&selection_id, CreateSelectMenuKind::String { options: RegionType::select_menu_options() }).min_values(1).max_values(1))]).ephemeral(true),
             ),
         )
         .await
@@ -107,7 +185,100 @@ async fn start_replay(
         return;
     }
 
-    let response = match ci.get_response(&ctx).await {
+    let selection = match ComponentInteractionCollector::new(&ctx)
+        .filter(move |ci| ci.data.custom_id == selection_id)
+        .timeout(Duration::from_mins(2))
+        .await
+    {
+        Some(ci) => {
+            match check_permissions_component(
+                &ctx,
+                &ci,
+                &permissions,
+                PermissionFlags::REPLAY_VAST_PROVISIONING,
+            )
+            .await
+            {
+                Ok(true) => (),
+                Ok(false) => {
+                    error!(
+                        "Uh-oh, {} sent a replay region selection event but is lacking permissions.",
+                        ci.user.id
+                    );
+                    return;
+                }
+                Err(_) => {
+                    // Already handled by the check function, it just returns the error as well.
+                    return;
+                }
+            }
+            ci
+        }
+        None => {
+            let _ = ci
+                .create_response(
+                    &ctx,
+                    CreateInteractionResponse::Message(
+                        CreateInteractionResponseMessage::new()
+                            .content("Selection timed out. Start over."),
+                    ),
+                )
+                .await;
+            return;
+        }
+    };
+
+    let ComponentInteractionDataKind::StringSelect { values } = &selection.data.kind else {
+        let _ = ci
+            .edit_response(
+                &ctx,
+                EditInteractionResponse::new()
+                    .content("Invalid interaction response. What are you doing?!"),
+            )
+            .await;
+        return;
+    };
+
+    if values.len() != 1 {
+        let _ = ci
+            .edit_response(
+                &ctx,
+                EditInteractionResponse::new().content("You must select exactly one region."),
+            )
+            .await;
+        return;
+    }
+
+    let Some(region) = u8::from_str_radix(&values[0], 10)
+        .ok()
+        .and_then(|x| RegionType::from_repr(x))
+    else {
+        let _ = ci
+            .edit_response(
+                &ctx,
+                EditInteractionResponse::new().content("Invalid selection."),
+            )
+            .await;
+        return;
+    };
+
+    let _ = ci.delete_response(&ctx).await;
+
+    let _ = selection
+        .create_response(
+            &ctx,
+            CreateInteractionResponse::Message(
+                CreateInteractionResponseMessage::new().embed(
+                    CreateEmbed::new()
+                        .title(format!("Replay #{replay_id}: Provisioning"))
+                        .description("Finding the cheapest offer...")
+                        .colour(Colour::from_rgb(111, 156, 227)),
+                ),
+            ),
+        )
+        .await;
+
+    let response = match selection.get_response(&ctx).await {
         Ok(msg) => Some((msg.channel_id, msg.id)),
         Err(e) => {
             error!("Failed to get response message: {e}");
@@ -122,23 +293,107 @@ async fn start_replay(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Replay {} not found", replay_id))?;
 
+        info!(
+            "User {} is provisioning a server in region {} for replay #{} ({} MB).",
+            ci.user.id,
+            region.to_string(),
+            replay_id,
+            replay.replay_size_bytes / 1000
+        );
+
         replay_manager
-            .start_instance(&replay, response)
+            .start_instance(&replay, response, region)
             .await
             .map_err(|e| e.to_string())
     }
     .await;
 
     if let Err(err) = result {
-        if let Err(e) = ci
+        if let Err(e) = selection
             .edit_response(
                 &ctx,
-                EditInteractionResponse::new()
-                    .content(format!("Failed to start replay viewer: {}", err)),
+                EditInteractionResponse::new().embed(
+                    CreateEmbed::new()
+                        .title(format!("Replay #{replay_id}: Error"))
+                        .description(format!("Failed to start replay viewer: `{}`", err)),
+                ),
             )
             .await
         {
             error!("Failed to edit replay error response: {e}");
         }
     }
+}
+
+async fn destroy_replay(
+    ci: ComponentInteraction,
+    ctx: poise::serenity_prelude::Context,
+    replay_manager: ReplayManager,
+    replay_id: i64,
+) {
+    let _ = ci.defer_ephemeral(&ctx).await;
+    if let Err(e) = replay_manager.stop_session(replay_id).await {
+        error!("Failed to destroy replay: {}", e);
+
+        let _ = ci
+            .edit_response(
+                &ctx,
+                EditInteractionResponse::new()
+                    .content(format!("Destroying replay viewer instance failed: {}", e)),
+            )
+            .await;
+    }
+
+    let _ = ci
+        .edit_response(
+            &ctx,
+            EditInteractionResponse::new()
+                .content(format!("Replay viewer instance shutting down!")),
+        )
+        .await;
+}
+
+async fn extend_replay(
+    ci: ComponentInteraction,
+    ctx: poise::serenity_prelude::Context,
+    replay_manager: ReplayManager,
+    replay_id: i64,
+) {
+    let _ = ci.defer_ephemeral(&ctx).await;
+
+    let Some(ttl) = replay_manager
+        .config
+        .get_settings()
+        .await
+        .default_ttl_minutes
+    else {
+        // This should never happen
+        error!("TTL is undefined");
+        return;
+    };
+
+    let session = match replay_manager.extend_session(replay_id, ttl).await {
+        Ok(session) => session,
+        Err(e) => {
+            error!("Failed to extend replay: {}", e);
+
+            let _ = ci
+                .edit_response(
+                    &ctx,
+                    EditInteractionResponse::new()
+                        .content(format!("Extending replay viewer instance failed: {}", e)),
+                )
+                .await;
+            return;
+        }
+    };
+
+    update_status_message(ctx.clone(), session).await;
+
+    let _ = ci
+        .edit_response(
+            &ctx,
+            EditInteractionResponse::new().content(format!("Replay viewer instance extended!")),
+        )
+        .await;
 }

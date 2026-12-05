@@ -1,3 +1,4 @@
+use poise::serenity_prelude::CreateEmbed;
 use regex::Regex;
 use reqwest::{
     Url,
@@ -78,6 +79,20 @@ impl ReplayApi {
             .collect();
 
         Ok(replays)
+    }
+}
+
+impl Replay {
+    pub fn get_embed(&self) -> CreateEmbed {
+        CreateEmbed::new()
+            .title(format!("Replay #{}", self.replay_id))
+            .url(self.replay_url.clone())
+            .description(format!("Originally played on `{}`.", self.replay_server))
+            .fields(vec![(
+                "Size",
+                format!("{} MB", self.replay_size_bytes / 1_000_000),
+                true,
+            )])
     }
 }
 

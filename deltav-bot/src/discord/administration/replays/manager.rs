@@ -29,14 +29,17 @@ use crate::discord::{
                     BundleSearchRequest, BundleSearchResponseOffer, InstanceKind,
                 },
             },
+            regions::{RegionType, get_regions},
         },
     },
 };
 
 #[derive(Default)]
-struct ChangedSessions {
+pub struct ChangedSessions {
+    // Instance IDs on Vast's API that need to be removed
     pub to_remove: Vec<i64>,
     pub ended: Vec<TrackedSession>,
+    // Replay IDs to be used via the sessions hashmap
     pub updated: Vec<i64>,
 }
 
@@ -48,27 +51,40 @@ pub struct ReplayManager {
     notifier: Arc<Notify>,
 }
 
+pub mod messages;
+
+fn get_lowest_ram(replay_size: u64) -> u64 {
+    let size_mb = replay_size / 1_000_000;
+    match size_mb {
+        ..600 => 31000,
+        600..800 => 46000,
+        800.. => 62000,
+    }
+}
+
 // TODO: Calculate ram size based on replay_size
-fn get_cheapest_offer_search(replay_size: u64) -> BundleSearchRequest {
+fn get_cheapest_offer_search(replay_size: u64, region: RegionType) -> BundleSearchRequest {
     BundleSearchRequest {
         kind: Some(InstanceKind::OnDemand),
         verified: Some(Eq(true.into())),
         rentable: Some(Eq(true.into())),
         gpu_arch: Some(Eq("nvidia".into())),
         num_gpus: Some(Gte(1.into())),
-        cpu_ram: Some(Gte(60000.into())),
+        cpu_ram: Some(Gte(get_lowest_ram(replay_size).into())),
         reliability: Some(Gte(0.95.into())),
         inet_down: Some(Gte(100.into())),
+        inet_up: Some(Gte(100.into())),
         direct_port_count: Some(Gte(1.into())),
         order: Some(vec![BundleSearchOrder("dph_total".into(), Asc)]),
+        geolocation: get_regions(region),
         // Performance standards
         pci_gen: Some(Gte(4.into())),
-        disk_bw: Some(Gte(1000.into())),
-        cpu_ghz: Some(Gte(3.0.into())),
+        disk_bw: Some(Gte(500.into())),
+        cpu_ghz: Some(Gte(2.2.into())),
         cpu_cores_effective: Some(Gte(4.into())),
         // Cost
-        inet_down_cost: Some(Lte(0.01.into())),
-        inet_up_cost: Some(Lte(0.01.into())),
+        inet_down_cost: Some(Lte(0.02.into())),
+        inet_up_cost: Some(Lte(0.02.into())),
         ..Default::default()
     }
 }
@@ -94,6 +110,12 @@ fn get_instance_creation_request(
         disk: Some(8.0),
         ..Default::default()
     }
+}
+
+fn generate_random_password() -> String {
+    std::iter::repeat_with(fastrand::alphanumeric)
+        .take(10)
+        .collect()
 }
 
 impl ReplayManager {
@@ -130,10 +152,15 @@ impl ReplayManager {
         Ok(replays.into_iter().find(|r| r.replay_id == replay_id))
     }
 
+    pub async fn get_replay_session(&self, replay_id: i64) -> Option<TrackedSession> {
+        self.sessions.read().await.get(&replay_id).cloned()
+    }
+
     pub async fn start_instance(
         &self,
         replay: &Replay,
         status_message: Option<(ChannelId, MessageId)>,
+        region: RegionType,
     ) -> Result<TrackedSession, HandledError> {
         let vast = self.config.get_vast().await.ok_or_else(|| {
             HandledError::UserfacingError("Vast.ai has not been configured.".into())
@@ -165,11 +192,13 @@ impl ReplayManager {
         }
 
         let offer = self
-            .find_cheapest_offer(&vast, max_cost_usd, replay.replay_size_bytes)
+            .find_cheapest_offer(&vast, max_cost_usd, replay.replay_size_bytes, region)
             .await?
             .ok_or_else(|| {
                 HandledError::UserfacingError("No suitable offer found on Vast.ai.".into())
             })?;
+
+        let password = generate_random_password();
 
         let instance = vast
             .create_instance(
@@ -178,7 +207,7 @@ impl ReplayManager {
                     docker_image.clone(),
                     format_replay_label(replay.replay_id),
                     replay.replay_url.clone(),
-                    "dvadmin_CHANGE_ME".into(),
+                    password.clone(),
                 ),
             )
             .await
@@ -202,6 +231,7 @@ impl ReplayManager {
                 status_message: None,
             },
             status_message,
+            password,
         };
         sessions.insert(replay.replay_id, session.clone());
         self.notifier.notify_one();
@@ -214,8 +244,9 @@ impl ReplayManager {
         vast: &Vast,
         max_cost: f64,
         replay_size: u64,
+        region: RegionType,
     ) -> Result<Option<BundleSearchResponseOffer>, HandledError> {
-        let request = get_cheapest_offer_search(replay_size);
+        let request = get_cheapest_offer_search(replay_size, region);
 
         let response = vast.search_bundles(request).await.map_err(|e| {
             error!("Failed to search for bundles on Vast.ai: {e}");
@@ -353,12 +384,14 @@ impl ReplayManager {
         };
 
         // Call DELETE on all expired sessions
-        for id in changes.to_remove {
-            if let Err(e) = vast.delete_instance(id).await {
+        for id in &changes.to_remove {
+            if let Err(e) = vast.delete_instance(*id).await {
                 error!("Failed to delete expired instance {id} from Vast.ai: {e}");
                 had_error = true;
             }
         }
+
+        self.update_status_messages(ctx.clone(), changes).await;
 
         had_error
     }
@@ -403,7 +436,8 @@ impl ReplayManager {
             .collect();
 
         for replay_id in expired_keys {
-            if let Some(session) = sessions.remove(&replay_id) {
+            if let Some(mut session) = sessions.remove(&replay_id) {
+                session.status = SessionStatus::Ended;
                 changes.to_remove.push(session.instance_id);
                 changes.ended.push(session);
             }

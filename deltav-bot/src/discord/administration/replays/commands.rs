@@ -111,18 +111,12 @@ pub async fn replays_show(
         "{INTERACTION_ID_PREFIX}_{BUTTON_ID_ACTION_START_REPLAY}_{}",
         replay.replay_id
     ))
-    .label("Start Remote Replay")
+    .label("View remotely")
     .style(ButtonStyle::Primary);
 
     ctx.send(
         CreateReply::default()
-            .content(format!(
-                "Replay ID: {}\nServer: {}\nSize: {:.1} MB\nURL: <{}>",
-                replay.replay_id,
-                replay.replay_server,
-                replay.replay_size_bytes as f64 / 1_000_000.0,
-                replay.replay_url
-            ))
+            .embed(replay.get_embed())
             .components(vec![CreateActionRow::Buttons(vec![button])]),
     )
     .await?;
