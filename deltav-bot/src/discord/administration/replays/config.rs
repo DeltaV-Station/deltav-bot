@@ -7,7 +7,7 @@ use tracing::{error, info, warn};
 
 use crate::discord::{
     HandledError,
-    administration::{replays::data::ReplayApi, vast_api::Vast},
+    administration::{replays::replay_api::ReplayApi, vast_api::Vast},
 };
 
 #[derive(Clone)]

@@ -1,104 +1,38 @@
-use chrono::{DateTime, Utc};
-use poise::serenity_prelude::UserId;
-use regex::Regex;
-use reqwest::{
-    Url,
-    header::{ACCEPT, HeaderMap, HeaderValue},
-};
-use serde::Deserialize;
 use std::sync::LazyLock;
-use thiserror::Error;
 
-// Lazylock since statics cannot be initialized with non-const code
-static REPLAY_FILENAME_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?<server>.+)-\d{4}_\d{2}_\d{2}-\d{2}_\d{2}-round_(?<round>\d+)\.zip$").unwrap()
-});
+use chrono::{DateTime, Utc};
+use poise::serenity_prelude::{ChannelId, MessageId};
+use regex::Regex;
+use reqwest::Url;
+
+use crate::discord::administration::replays::replay_api::Replay;
+
+const REPLAY_LABEL_PREFIX: &str = "deltav-replay:";
+static REPLAY_LABEL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^deltav-replay:(?P<replay_id>\d+)$").unwrap());
 
 #[derive(Clone, Debug)]
-pub struct Replay {
-    pub replay_id: u64,
-    pub replay_server: String,
-    pub replay_size_bytes: u64,
-    pub replay_url: Url,
-}
-
-#[derive(Clone)]
-pub struct ReplayApi {
-    base_url: Url,
-    client: reqwest::Client,
+pub enum SessionStatus {
+    Provisioning { status_message: Option<String> },
+    Running { url: Url },
 }
 
 #[derive(Clone, Debug)]
-pub struct ReplaySession {
-    pub id: i64,
-    pub vast_instance: i64,
-    pub started_at: DateTime<Utc>,
-    pub started_by: UserId,
-    pub active: bool,
+pub struct TrackedSession {
+    pub instance_id: i64,
     pub replay: Replay,
+    pub started_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+    pub status: SessionStatus,
+    pub status_message: Option<(ChannelId, MessageId)>,
 }
 
-#[derive(Deserialize, Debug)]
-struct CaddyJsonDirectoryItem {
-    name: String,
-    size: u64,
-    url: String,
-    is_dir: bool,
+pub fn get_replay_id_from_label(label: &str) -> Option<i64> {
+    let captures = REPLAY_LABEL_RE.captures(label)?;
+    let replay_id_str = captures.name("replay_id")?.as_str();
+    replay_id_str.parse::<i64>().ok()
 }
 
-impl ReplayApi {
-    pub fn new(base_url: Url) -> Result<Self, ReplayError> {
-        let mut headers = HeaderMap::new();
-        headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
-
-        Ok(Self {
-            base_url,
-            client: reqwest::ClientBuilder::new()
-                .default_headers(headers)
-                .build()?,
-        })
-    }
-
-    pub async fn get_replays(&self) -> Result<Vec<Replay>, ReplayError> {
-        let resp = self.client.get(self.base_url.clone()).send().await?;
-
-        let resp_status = resp.status();
-        let resp_str = resp.text().await?;
-
-        if !resp_status.is_success() {
-            return Err(ReplayError::EndpointError(resp_status.as_u16()));
-        }
-
-        let items: Vec<CaddyJsonDirectoryItem> = serde_json::from_str(&resp_str)
-            .map_err(|e| ReplayError::InvalidResponse(e.to_string()))?;
-
-        let replays: Vec<Replay> = items
-            .into_iter()
-            .filter_map(|item| {
-                if item.is_dir {
-                    return None;
-                }
-
-                let captures = REPLAY_FILENAME_RE.captures(&item.name)?;
-                Some(Replay {
-                    replay_id: captures["round"].parse::<u64>().ok()?,
-                    replay_server: captures["server"].to_string(),
-                    replay_size_bytes: item.size,
-                    replay_url: self.base_url.join(&item.url).ok()?,
-                })
-            })
-            .collect();
-
-        Ok(replays)
-    }
-}
-
-#[derive(Debug, Error)]
-pub enum ReplayError {
-    #[error("Internal error (reqwest): {0}")]
-    ReqwestError(#[from] reqwest::Error),
-    #[error("Replay API returned {0}")]
-    EndpointError(u16),
-    #[error("Replay API call returned invalid response: {0}")]
-    InvalidResponse(String),
+pub fn format_replay_label(replay_id: i64) -> String {
+    format!("{REPLAY_LABEL_PREFIX}{replay_id}")
 }

@@ -10,7 +10,9 @@ use tracing::{error, info};
 
 use crate::{
     discord::{
-        administration::replays::{commands::replays, manager::ReplayManager},
+        administration::replays::{
+            commands::replays, events::replay_component_task, manager::ReplayManager,
+        },
         content_review::{
             component_events::cr_component_task,
             cr,
@@ -179,6 +181,14 @@ async fn event_handler(
                 ctx.clone(),
                 data.db.clone(),
                 data.cr_config.clone(),
+            ));
+
+            tokio::spawn(data.replay_manager.clone().run_supervisor(ctx.clone()));
+
+            tokio::spawn(replay_component_task(
+                ctx.clone(),
+                data.permissions.clone(),
+                data.replay_manager.clone(),
             ));
         }
 

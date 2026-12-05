@@ -25,10 +25,10 @@ impl Vast {
             .get(&api_url)
             .send()
             .await
-            .map_err(|e| ReqwestError(Box::new(e)))?;
+            .map_err(|e| ReqwestError(e))?;
 
         let resp_status = resp.status();
-        let resp_str = resp.text().await.map_err(|e| ReqwestError(Box::new(e)))?;
+        let resp_str = resp.text().await.map_err(|e| ReqwestError(e))?;
 
         if let Some(e) = handle_error_response(&api_url, resp_status, &resp_str).await? {
             return Err(VastError::EndpointError(resp_status.as_u16(), e));

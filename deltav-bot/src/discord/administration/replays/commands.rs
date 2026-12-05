@@ -1,8 +1,12 @@
-use poise::CreateReply;
+use poise::{
+    CreateReply,
+    serenity_prelude::{ButtonStyle, CreateActionRow, CreateButton},
+};
 use reqwest::Url;
 
 use crate::discord::{
     Context, Error,
+    administration::replays::consts::{BUTTON_ID_ACTION_START_REPLAY, INTERACTION_ID_PREFIX},
     permissions::{check_permissions_command, data::PermissionFlags},
 };
 
@@ -72,7 +76,7 @@ pub async fn replays_config(
 #[poise::command(slash_command, rename = "show")]
 pub async fn replays_show(
     ctx: Context<'_>,
-    #[description = "The replay ID to show."] replay_id: u64,
+    #[description = "The replay ID to show."] replay_id: i64,
 ) -> Result<(), Error> {
     if !check_permissions_command(&ctx, PermissionFlags::REPLAY_VAST_PROVISIONING).await? {
         return Ok(());
@@ -103,13 +107,24 @@ pub async fn replays_show(
         }
     };
 
-    ctx.reply(format!(
-        "Replay ID: {}\nServer: {}\nSize: {:.1} MB\nURL: <{}>",
-        replay.replay_id,
-        replay.replay_server,
-        replay.replay_size_bytes as f64 / 1_000_000.0,
-        replay.replay_url
+    let button = CreateButton::new(format!(
+        "{INTERACTION_ID_PREFIX}_{BUTTON_ID_ACTION_START_REPLAY}_{}",
+        replay.replay_id
     ))
+    .label("Start Remote Replay")
+    .style(ButtonStyle::Primary);
+
+    ctx.send(
+        CreateReply::default()
+            .content(format!(
+                "Replay ID: {}\nServer: {}\nSize: {:.1} MB\nURL: <{}>",
+                replay.replay_id,
+                replay.replay_server,
+                replay.replay_size_bytes as f64 / 1_000_000.0,
+                replay.replay_url
+            ))
+            .components(vec![CreateActionRow::Buttons(vec![button])]),
+    )
     .await?;
 
     Ok(())

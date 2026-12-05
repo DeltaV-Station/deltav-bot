@@ -13,7 +13,6 @@ pub struct Vast {
 }
 
 pub mod endpoints;
-pub mod errors;
 
 impl Vast {
     pub fn new(api_key: impl Into<String>) -> Result<Self, VastError> {
@@ -30,17 +29,17 @@ impl Vast {
             http: reqwest::ClientBuilder::new()
                 .default_headers(headers)
                 .build()
-                .map_err(|e| ReqwestError(Box::new(e)))?,
+                .map_err(|e| ReqwestError(e))?,
         })
     }
 }
 
 #[derive(Debug, Error)]
 pub enum VastError {
-    #[error("Provided API key vas invalid.")]
+    #[error("Provided API key was invalid.")]
     InvalidApiKey,
     #[error("Internal error (reqwest): {0}")]
-    ReqwestError(Box<dyn std::error::Error>),
+    ReqwestError(#[from] reqwest::Error),
     #[error("Vast API returned {0} response: {1:#?}")]
     EndpointError(u16, VastEndpointError),
     #[error("Vast API call to {0} returned invalid response: {1}")]
