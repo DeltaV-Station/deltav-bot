@@ -8,6 +8,7 @@ axum = { version = "0.8.8", features = ["macros"] }
 base64 = "0.23.1"
 bitflags = "2.11.1"
 chrono = "0.4.44"
+fastrand = "2.5.0"
 jsonwebtoken = "10.3.0"
 octocrab = "0.54.2"
 poise = "0.6.2"
