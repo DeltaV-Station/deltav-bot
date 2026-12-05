@@ -12,11 +12,13 @@ use crate::discord::HandledError;
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
     pub struct PermissionFlags: u64 {
-        const CONTENT_REVIEW_CONFIG = 1;
-        const CONTENT_REVIEWER      = 1 << 1;
-        const PERMISSIONS_VIEW      = 1 << 2;
-        const PERMISSIONS_EDIT      = 1 << 3;
-        const PR_FEEDS_EDIT         = 1 << 4;
+        const CONTENT_REVIEW_CONFIG    = 1;
+        const CONTENT_REVIEWER         = 1 << 1;
+        const PERMISSIONS_VIEW         = 1 << 2;
+        const PERMISSIONS_EDIT         = 1 << 3;
+        const PR_FEEDS_EDIT            = 1 << 4;
+        const REPLAY_VAST_PROVISIONING = 1 << 5;
+        const REPLAY_VAST_ADMIN        = 1 << 6;
     }
 }
 
