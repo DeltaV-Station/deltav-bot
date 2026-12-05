@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT * FROM replay_config WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "vast_api_key",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "vast_api_key"
+          }
+        }
+      },
+      {
+        "name": "replay_api_url",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "replay_api_url"
+          }
+        }
+      },
+      {
+        "name": "docker_image",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "docker_image"
+          }
+        }
+      },
+      {
+        "name": "max_cost_usd",
+        "ordinal": 4,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "max_cost_usd"
+          }
+        }
+      },
+      {
+        "name": "default_ttl_minutes",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "replay_config",
+            "name": "default_ttl_minutes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ae73bbedf89bec60748bd07a31f256c992d5a81200e6706615385e48a1c69812"
+}

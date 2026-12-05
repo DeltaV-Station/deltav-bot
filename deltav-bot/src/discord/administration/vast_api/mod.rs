@@ -6,13 +6,14 @@ use crate::discord::administration::vast_api::VastError::InvalidApiKey;
 use crate::discord::administration::vast_api::VastError::ReqwestError;
 use crate::discord::administration::vast_api::endpoints::errors::VastEndpointError;
 
+#[derive(Clone)]
 pub struct Vast {
     api_url: String,
     http: reqwest::Client,
 }
 
 pub mod endpoints;
-pub mod errors;
+pub mod regions;
 
 impl Vast {
     pub fn new(api_key: impl Into<String>) -> Result<Self, VastError> {
@@ -29,17 +30,17 @@ impl Vast {
             http: reqwest::ClientBuilder::new()
                 .default_headers(headers)
                 .build()
-                .map_err(|e| ReqwestError(Box::new(e)))?,
+                .map_err(|e| ReqwestError(e))?,
         })
     }
 }
 
 #[derive(Debug, Error)]
 pub enum VastError {
-    #[error("Provided API key vas invalid.")]
+    #[error("Provided API key was invalid.")]
     InvalidApiKey,
     #[error("Internal error (reqwest): {0}")]
-    ReqwestError(Box<dyn std::error::Error>),
+    ReqwestError(#[from] reqwest::Error),
     #[error("Vast API returned {0} response: {1:#?}")]
     EndpointError(u16, VastEndpointError),
     #[error("Vast API call to {0} returned invalid response: {1}")]
