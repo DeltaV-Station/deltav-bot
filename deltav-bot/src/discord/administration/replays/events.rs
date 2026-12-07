@@ -14,7 +14,7 @@ use crate::discord::{
             consts::{
                 BUTTON_ID_ACTION_DESTROY_INSTANCE, BUTTON_ID_ACTION_EXTEND_SESSION,
                 BUTTON_ID_ACTION_SHOW_PASSWORD, BUTTON_ID_ACTION_START_REPLAY,
-                INTERACTION_ID_PREFIX, SELECTOR_ID_ACTION_SELECT_REGION,
+                IMAGE_DEFAULT_USERNAME, INTERACTION_ID_PREFIX, SELECTOR_ID_ACTION_SELECT_REGION,
             },
             data::SessionStatus,
             manager::{ReplayManager, messages::update_status_message},
@@ -149,7 +149,7 @@ async fn show_password(
 
     let message = CreateInteractionResponseMessage::new()
         .content(format!(
-            "**Credentials for replay #{replay_id}**\nUsername: `ubuntu`\nPassword: `{}`",
+            "**Credentials for replay #{replay_id}**\nUsername: `{IMAGE_DEFAULT_USERNAME}`\nPassword: `{}`",
             session.password
         ))
         .ephemeral(true);
@@ -157,7 +157,7 @@ async fn show_password(
     let response = match &session.status {
         SessionStatus::Running { url } => {
             let mut auth_url = url.clone();
-            auth_url.set_username("ubuntu").ok();
+            auth_url.set_username(IMAGE_DEFAULT_USERNAME).ok();
             auth_url.set_password(Some(&session.password)).ok();
             message.components(vec![CreateActionRow::Buttons(vec![
                 CreateButton::new_link(auth_url.to_string())
