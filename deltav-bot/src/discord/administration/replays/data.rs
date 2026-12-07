@@ -70,7 +70,7 @@ impl TrackedSession {
             ])])
     }
 
-    fn edit_running(&self, url: &Url) -> EditMessage {
+    fn edit_running(&self) -> EditMessage {
         EditMessage::new()
             .embed(
                 CreateEmbed::new()
@@ -87,15 +87,12 @@ impl TrackedSession {
                     .colour(Colour::from_rgb(111, 227, 148)),
             )
             .components(vec![CreateActionRow::Buttons(vec![
-                CreateButton::new_link(url.to_string())
-                    .label("View")
-                    .style(ButtonStyle::Primary),
                 CreateButton::new(format!(
                     "{INTERACTION_ID_PREFIX}_{BUTTON_ID_ACTION_SHOW_PASSWORD}_{}",
                     self.replay.replay_id
                 ))
-                .style(ButtonStyle::Secondary)
-                .label("Credentials"),
+                .style(ButtonStyle::Primary)
+                .label("Connect"),
                 CreateButton::new(format!(
                     "{INTERACTION_ID_PREFIX}_{BUTTON_ID_ACTION_EXTEND_SESSION}_{}",
                     self.replay.replay_id
@@ -125,7 +122,7 @@ impl TrackedSession {
             SessionStatus::Provisioning { status_message } => {
                 self.edit_provisioning(status_message.clone())
             }
-            SessionStatus::Running { url } => self.edit_running(url),
+            SessionStatus::Running { url: _ } => self.edit_running(),
             SessionStatus::Ended => self.edit_ended(),
         }
     }
