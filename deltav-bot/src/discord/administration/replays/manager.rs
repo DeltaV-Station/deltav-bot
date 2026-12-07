@@ -259,6 +259,7 @@ impl ReplayManager {
         })?;
 
         let mut offers = response.offers;
+        // Selkies requires NVIDIA driver 595.80.xx or higher to work properly
         offers.retain(|x| {
             let version = parse_nvidia_driver_version(&x.driver_version);
             match version {
