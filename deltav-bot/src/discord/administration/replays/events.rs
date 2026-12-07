@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use poise::serenity_prelude::{
-    Colour, ComponentInteraction, ComponentInteractionCollector, ComponentInteractionDataKind,
-    CreateActionRow, CreateEmbed, CreateInteractionResponse, CreateInteractionResponseMessage,
-    CreateSelectMenu, CreateSelectMenuKind, EditInteractionResponse,
+    ButtonStyle, Colour, ComponentInteraction, ComponentInteractionCollector,
+    ComponentInteractionDataKind, CreateActionRow, CreateButton, CreateEmbed,
+    CreateInteractionResponse, CreateInteractionResponseMessage, CreateSelectMenu,
+    CreateSelectMenuKind, EditInteractionResponse,
 };
 use tracing::{error, info};
 
@@ -15,6 +16,7 @@ use crate::discord::{
                 BUTTON_ID_ACTION_SHOW_PASSWORD, BUTTON_ID_ACTION_START_REPLAY,
                 INTERACTION_ID_PREFIX, SELECTOR_ID_ACTION_SELECT_REGION,
             },
+            data::SessionStatus,
             manager::{ReplayManager, messages::update_status_message},
         },
         vast_api::regions::RegionType,
@@ -145,17 +147,30 @@ async fn show_password(
         }
     };
 
-    let _ = ci.create_response(
-        &ctx,
-        CreateInteractionResponse::Message(
-            CreateInteractionResponseMessage::new()
-                .content(format!(
-                    "**Credentials for replay #{replay_id}**\nUsername: `ubuntu`\nPassword: `{}`",
-                    session.password
-                ))
-                .ephemeral(true),
-        ),
-    ).await;
+    let message = CreateInteractionResponseMessage::new()
+        .content(format!(
+            "**Credentials for replay #{replay_id}**\nUsername: `ubuntu`\nPassword: `{}`",
+            session.password
+        ))
+        .ephemeral(true);
+
+    let response = match &session.status {
+        SessionStatus::Running { url } => {
+            let mut auth_url = url.clone();
+            auth_url.set_username("ubuntu").ok();
+            auth_url.set_password(Some(&session.password)).ok();
+            message.components(vec![CreateActionRow::Buttons(vec![
+                CreateButton::new_link(auth_url.to_string())
+                    .label("View")
+                    .style(ButtonStyle::Primary),
+            ])])
+        }
+        _ => message,
+    };
+
+    let _ = ci
+        .create_response(&ctx, CreateInteractionResponse::Message(response))
+        .await;
 }
 
 async fn start_replay(
