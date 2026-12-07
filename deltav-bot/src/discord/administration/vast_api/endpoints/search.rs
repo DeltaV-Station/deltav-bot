@@ -28,6 +28,7 @@ pub struct BundleSearchResponseOffer {
     pub disk_space: f64,
     pub dph_base: f64,
     pub dph_total: f64,
+    pub driver_version: String,
     pub gpu_arch: String,
     pub gpu_name: String,
     pub gpu_ram: f64,

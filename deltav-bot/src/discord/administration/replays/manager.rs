@@ -53,6 +53,11 @@ pub struct ReplayManager {
 
 pub mod messages;
 
+fn parse_nvidia_driver_version(version: &String) -> Option<(u32, u32, u32)> {
+    let mut parts = version.split('.').map(|s| s.parse::<u32>().ok());
+    Some((parts.next()??, parts.next()??, parts.next()??))
+}
+
 fn get_lowest_ram(replay_size: u64) -> u64 {
     let size_mb = replay_size / 1_000_000;
     match size_mb {
@@ -254,6 +259,13 @@ impl ReplayManager {
         })?;
 
         let mut offers = response.offers;
+        offers.retain(|x| {
+            let version = parse_nvidia_driver_version(&x.driver_version);
+            match version {
+                Some(v) => v >= (595, 80, 0),
+                None => false,
+            }
+        });
         offers.sort_by(|a, b| a.dph_total.total_cmp(&b.dph_total));
 
         if offers.is_empty() || offers[0].dph_total > max_cost {
