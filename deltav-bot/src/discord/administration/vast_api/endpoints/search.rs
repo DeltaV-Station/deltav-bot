@@ -202,6 +202,7 @@ pub enum BundleSearchOrderDirection {
 pub struct BundleSearchOrder(pub String, pub BundleSearchOrderDirection);
 
 mod tests {
+    #[allow(unused)]
     use super::{BundleSearchFilterOperator::*, BundleSearchOrderDirection::*, *};
 
     #[test]
